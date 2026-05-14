@@ -440,13 +440,13 @@
     }
 
     function notify(title, body) {
-      if (Notification.permission === 'granted') {
+      if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
         new Notification(title, { body, icon: '' });
       }
     }
 
-    // Request notification permission once
-    if (Notification.permission === 'default') {
+    // Request notification permission once (not supported on iOS Safari)
+    if (typeof Notification !== 'undefined' && Notification.permission === 'default') {
       Notification.requestPermission();
     }
 
