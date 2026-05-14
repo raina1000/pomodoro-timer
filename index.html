@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pomodoro Focus Timer</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    :root {
+      --focus-color: #e74c3c;
+      --break-color: #27ae60;
+      --long-break-color: #2980b9;
+      --bg: #1a1a2e;
+      --card: #16213e;
+      --text: #eee;
+      --muted: #888;
+    }
+
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 2rem 1rem;
+    }
+
+    h1 {
+      font-size: 1.4rem;
+      font-weight: 600;
+      letter-spacing: 0.1em;
+      margin-bottom: 2rem;
+      opacity: 0.85;
+    }
+
+    /* Mode tabs */
+    .modes {
+      display: flex;
+      gap: 0.5rem;
+      margin-bottom: 2rem;
+    }
+
+    .mode-btn {
+      padding: 0.45rem 1.1rem;
+      border: none;
+      border-radius: 20px;
+      background: #0f3460;
+      color: var(--muted);
+      font-size: 0.85rem;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .mode-btn.active {
+      color: #fff;
+      font-weight: 600;
+    }
+
+    .mode-btn.active.focus  { background: var(--focus-color); }
+    .mode-btn.active.break  { background: var(--break-color); }
+    .mode-btn.active.long   { background: var(--long-break-color); }
+
+    /* Timer ring */
+    .ring-wrap {
+      position: relative;
+      width: 260px;
+      height: 260px;
+      margin-bottom: 2rem;
+    }
+
+    .ring-wrap svg {
+      transform: rotate(-90deg);
+    }
+
+    .ring-bg { fill: none; stroke: #0f3460; stroke-width: 10; }
+    .ring-progress {
+      fill: none;
+      stroke-width: 10;
+      stroke-linecap: round;
+      transition: stroke-dashoffset 1s linear, stroke 0.4s;
+    }
+
+    .ring-text {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 0.25rem;
+    }
+
+    .time-display {
+      font-size: 3.5rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.02em;
+    }
+
+    .phase-label {
+      font-size: 0.8rem;
+      color: var(--muted);
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+    }
+
+    /* Controls */
+    .controls {
+      display: flex;
+      gap: 1rem;
+      margin-bottom: 2.5rem;
+    }
+
+    .btn {
+      padding: 0.7rem 2rem;
+      border: none;
+      border-radius: 30px;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.1s, opacity 0.2s;
+    }
+    .btn:active { transform: scale(0.96); }
+
+    .btn-primary {
+      background: var(--focus-color);
+      color: #fff;
+      min-width: 110px;
+    }
+
+    .btn-secondary {
+      background: #0f3460;
+      color: var(--muted);
+    }
+
+    /* Stats */
+    .stats-card {
+      background: var(--card);
+      border-radius: 16px;
+      padding: 1.25rem 2rem;
+      width: 100%;
+      max-width: 340px;
+      margin-bottom: 2rem;
+    }
+
+    .stats-card h2 {
+      font-size: 0.75rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 1rem;
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 0.75rem;
+      text-align: center;
+    }
+
+    .stat-value { font-size: 1.6rem; font-weight: 700; }
+    .stat-label { font-size: 0.7rem; color: var(--muted); margin-top: 0.1rem; }
+
+    /* Session log */
+    .log-card {
+      background: var(--card);
+      border-radius: 16px;
+      padding: 1.25rem 2rem;
+      width: 100%;
+      max-width: 340px;
+    }
+
+    .log-card h2 {
+      font-size: 0.75rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 0.75rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .log-clear {
+      background: none;
+      border: none;
+      color: var(--muted);
+      font-size: 0.75rem;
+      cursor: pointer;
+      text-decoration: underline;
+    }
+
+    .log-list {
+      list-style: none;
+      max-height: 180px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 0.4rem;
+    }
+
+    .log-list::-webkit-scrollbar { width: 4px; }
+    .log-list::-webkit-scrollbar-track { background: transparent; }
+    .log-list::-webkit-scrollbar-thumb { background: #0f3460; border-radius: 4px; }
+
+    .log-item {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.82rem;
+      padding: 0.3rem 0;
+      border-bottom: 1px solid #0f3460;
+    }
+
+    .log-item:last-child { border-bottom: none; }
+    .log-dot { width: 8px; height: 8px; border-radius: 50%; margin-right: 0.5rem; flex-shrink: 0; align-self: center; }
+    .log-left { display: flex; align-items: center; }
+    .log-time { color: var(--muted); font-size: 0.75rem; }
+
+    .empty-log { color: var(--muted); font-size: 0.82rem; text-align: center; padding: 1rem 0; }
+
+    /* Notification badge */
+    .session-dots {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 1.5rem;
+    }
+
+    .session-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #0f3460;
+      transition: background 0.3s;
+    }
+
+    .session-dot.done { background: var(--focus-color); }
+  </style>
+</head>
+<body>
+  <h1>🍅 Pomodoro Focus Timer</h1>
+
+  <div class="modes">
+    <button class="mode-btn active focus" data-mode="focus">집중</button>
+    <button class="mode-btn break" data-mode="break">짧은 휴식</button>
+    <button class="mode-btn long" data-mode="long">긴 휴식</button>
+  </div>
+
+  <div class="ring-wrap">
+    <svg width="260" height="260" viewBox="0 0 260 260">
+      <circle class="ring-bg" cx="130" cy="130" r="115" />
+      <circle class="ring-progress" id="ring" cx="130" cy="130" r="115"
+        stroke-dasharray="722.6" stroke-dashoffset="0" stroke="var(--focus-color)" />
+    </svg>
+    <div class="ring-text">
+      <span class="time-display" id="timeDisplay">25:00</span>
+      <span class="phase-label" id="phaseLabel">집중 시간</span>
+    </div>
+  </div>
+
+  <div class="session-dots" id="sessionDots">
+    <div class="session-dot" id="dot0"></div>
+    <div class="session-dot" id="dot1"></div>
+    <div class="session-dot" id="dot2"></div>
+    <div class="session-dot" id="dot3"></div>
+  </div>
+
+  <div class="controls">
+    <button class="btn btn-secondary" id="resetBtn">초기화</button>
+    <button class="btn btn-primary" id="startBtn">시작</button>
+  </div>
+
+  <div class="stats-card">
+    <h2>오늘의 기록</h2>
+    <div class="stats-grid">
+      <div>
+        <div class="stat-value" id="statSessions">0</div>
+        <div class="stat-label">세션</div>
+      </div>
+      <div>
+        <div class="stat-value" id="statMinutes">0</div>
+        <div class="stat-label">집중 분</div>
+      </div>
+      <div>
+        <div class="stat-value" id="statBreaks">0</div>
+        <div class="stat-label">휴식</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="log-card">
+    <h2>
+      세션 로그
+      <button class="log-clear" id="clearLog">지우기</button>
+    </h2>
+    <ul class="log-list" id="logList">
+      <li class="empty-log" id="emptyLog">완료된 세션이 없어요.</li>
+    </ul>
+  </div>
+
+  <script>
+    const MODES = {
+      focus: { label: '집중 시간', seconds: 25 * 60, color: 'var(--focus-color)', dotColor: '#e74c3c' },
+      break: { label: '짧은 휴식', seconds: 5 * 60,  color: 'var(--break-color)', dotColor: '#27ae60' },
+      long:  { label: '긴 휴식',   seconds: 15 * 60, color: 'var(--long-break-color)', dotColor: '#2980b9' },
+    };
+
+    const CIRCUMFERENCE = 2 * Math.PI * 115; // 722.57...
+
+    let mode = 'focus';
+    let totalSeconds = MODES.focus.seconds;
+    let remaining = totalSeconds;
+    let running = false;
+    let intervalId = null;
+    let completedPomodoros = 0; // within current set of 4
+
+    const timeDisplay = document.getElementById('timeDisplay');
+    const phaseLabel  = document.getElementById('phaseLabel');
+    const ring        = document.getElementById('ring');
+    const startBtn    = document.getElementById('startBtn');
+    const resetBtn    = document.getElementById('resetBtn');
+    const logList     = document.getElementById('logList');
+    const emptyLog    = document.getElementById('emptyLog');
+    const clearLogBtn = document.getElementById('clearLog');
+
+    // Stats (persisted in localStorage)
+    const TODAY = new Date().toDateString();
+    let stats = JSON.parse(localStorage.getItem('pomo_stats') || 'null');
+    if (!stats || stats.date !== TODAY) {
+      stats = { date: TODAY, sessions: 0, minutes: 0, breaks: 0, log: [] };
+    }
+
+    function saveStats() {
+      localStorage.setItem('pomo_stats', JSON.stringify(stats));
+    }
+
+    function renderStats() {
+      document.getElementById('statSessions').textContent = stats.sessions;
+      document.getElementById('statMinutes').textContent  = stats.minutes;
+      document.getElementById('statBreaks').textContent   = stats.breaks;
+
+      logList.innerHTML = '';
+      if (stats.log.length === 0) {
+        logList.appendChild(emptyLog);
+        return;
+      }
+      [...stats.log].reverse().forEach(entry => {
+        const li = document.createElement('li');
+        li.className = 'log-item';
+        li.innerHTML = `
+          <span class="log-left">
+            <span class="log-dot" style="background:${entry.color}"></span>
+            ${entry.label}
+          </span>
+          <span class="log-time">${entry.time}</span>
+        `;
+        logList.appendChild(li);
+      });
+    }
+
+    function renderDots() {
+      for (let i = 0; i < 4; i++) {
+        document.getElementById('dot' + i).classList.toggle('done', i < completedPomodoros);
+      }
+    }
+
+    function updateRing() {
+      const fraction = remaining / totalSeconds;
+      const offset = CIRCUMFERENCE * (1 - fraction);
+      ring.style.strokeDashoffset = offset;
+    }
+
+    function formatTime(s) {
+      const m = Math.floor(s / 60).toString().padStart(2, '0');
+      const sec = (s % 60).toString().padStart(2, '0');
+      return `${m}:${sec}`;
+    }
+
+    function setMode(m) {
+      mode = m;
+      totalSeconds = MODES[m].seconds;
+      remaining = totalSeconds;
+      running = false;
+      clearInterval(intervalId);
+      startBtn.textContent = '시작';
+
+      document.querySelectorAll('.mode-btn').forEach(b => {
+        b.classList.toggle('active', b.dataset.mode === m);
+      });
+
+      ring.style.stroke = MODES[m].color;
+      timeDisplay.textContent = formatTime(remaining);
+      phaseLabel.textContent  = MODES[m].label;
+      updateRing();
+      document.title = `${formatTime(remaining)} — ${MODES[m].label}`;
+    }
+
+    function tick() {
+      if (remaining <= 0) {
+        clearInterval(intervalId);
+        running = false;
+        startBtn.textContent = '시작';
+        onComplete();
+        return;
+      }
+      remaining--;
+      timeDisplay.textContent = formatTime(remaining);
+      document.title = `${formatTime(remaining)} — ${MODES[mode].label}`;
+      updateRing();
+    }
+
+    function onComplete() {
+      const now = new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' });
+      const entry = { label: MODES[mode].label, color: MODES[mode].dotColor, time: now };
+      stats.log.push(entry);
+
+      if (mode === 'focus') {
+        stats.sessions++;
+        stats.minutes += 25;
+        completedPomodoros = (completedPomodoros + 1) % 4;
+        if (completedPomodoros === 0) {
+          // suggest long break
+          notify('🎉 4세션 완료!', '긴 휴식을 취하세요.');
+          setMode('long');
+        } else {
+          notify('✅ 집중 완료!', '짧게 쉬어가요.');
+          setMode('break');
+        }
+      } else {
+        stats.breaks++;
+        notify('⏰ 휴식 종료', '다시 집중 모드로 전환합니다.');
+        setMode('focus');
+      }
+
+      renderDots();
+      saveStats();
+      renderStats();
+    }
+
+    function notify(title, body) {
+      if (Notification.permission === 'granted') {
+        new Notification(title, { body, icon: '' });
+      }
+    }
+
+    // Request notification permission once
+    if (Notification.permission === 'default') {
+      Notification.requestPermission();
+    }
+
+    startBtn.addEventListener('click', () => {
+      if (running) {
+        clearInterval(intervalId);
+        running = false;
+        startBtn.textContent = '계속';
+      } else {
+        if (remaining === 0) setMode(mode);
+        running = true;
+        startBtn.textContent = '일시정지';
+        intervalId = setInterval(tick, 1000);
+      }
+    });
+
+    resetBtn.addEventListener('click', () => {
+      clearInterval(intervalId);
+      running = false;
+      startBtn.textContent = '시작';
+      remaining = totalSeconds;
+      timeDisplay.textContent = formatTime(remaining);
+      document.title = `${formatTime(remaining)} — ${MODES[mode].label}`;
+      updateRing();
+    });
+
+    document.querySelectorAll('.mode-btn').forEach(btn => {
+      btn.addEventListener('click', () => setMode(btn.dataset.mode));
+    });
+
+    clearLogBtn.addEventListener('click', () => {
+      stats.sessions = 0;
+      stats.minutes  = 0;
+      stats.breaks   = 0;
+      stats.log      = [];
+      completedPomodoros = 0;
+      renderDots();
+      saveStats();
+      renderStats();
+    });
+
+    // Init
+    setMode('focus');
+    renderStats();
+    renderDots();
+  </script>
+</body>
+</html>
